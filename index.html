@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minesweeper</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Orbitron:wght@400..900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #f0f0f0;
+            --container-bg-color: #c0c0c0;
+            --cell-bg-color: #d1d1d1;
+            --cell-uncovered-bg-color: #e0e0e0;
+            --border-light: #ffffff;
+            --border-dark: #808080;
+            --shadow-color: rgba(0, 0, 0, 0.2);
+            --main-font-family: 'Inter', sans-serif;
+            --digital-font-family: 'Orbitron', monospace;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: var(--bg-color);
+            font-family: var(--main-font-family);
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        .game-container {
+            border: 6px solid;
+            border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+            box-shadow: 5px 5px 15px var(--shadow-color);
+            background-color: var(--container-bg-color);
+            padding: 1rem;
+            display: inline-block;
+        }
+
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.5rem;
+            border: 3px solid;
+            border-color: var(--border-light) var(--border-dark) var(--border-dark) var(--border-light);
+            margin-bottom: 1rem;
+        }
+
+        .counter, .timer {
+            background-color: #000;
+            color: #ff0000;
+            font-family: var(--digital-font-family);
+            font-size: 2.2rem;
+            font-weight: 700;
+            padding: 0.25rem 0.5rem;
+            border: 2px inset var(--border-dark);
+            min-width: 85px;
+            text-align: right;
+            line-height: 1;
+            letter-spacing: 2px;
+        }
+
+        .reset-button {
+            font-size: 1.5rem;
+            padding: 0.25rem 0.75rem;
+            cursor: pointer;
+            border: 3px solid;
+            border-color: var(--border-light) var(--border-dark) var(--border-dark) var(--border-light);
+            background-color: var(--cell-bg-color);
+            transition: all 0.1s ease-in-out;
+            line-height: 1;
+        }
+
+        .reset-button:active {
+            border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+            transform: translateY(1px);
+        }
+
+        .game-grid {
+            display: grid;
+            gap: 1px;
+            border: 3px solid;
+            border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+        }
+
+        .cell {
+            width: 30px;
+            height: 30px;
+            background-color: var(--cell-bg-color);
+            border: 3px solid;
+            border-color: var(--border-light) var(--border-dark) var(--border-dark) var(--border-light);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.1s ease;
+            color: transparent;
+        }
+        
+        .cell:active:not(.uncovered):not(.flagged):not(.questioned) {
+            border-color: var(--border-dark) var(--border-light) var(--border-light) var(--border-dark);
+            background-color: var(--cell-uncovered-bg-color);
+            color: #000;
+        }
+
+        .cell.uncovered {
+            background-color: var(--cell-uncovered-bg-color);
+            border-color: var(--border-dark);
+            color: #000;
+        }
+
+        /* Number colors */
+        .cell[data-adjacent-mines="1"] { color: #0000ff; }
+        .cell[data-adjacent-mines="2"] { color: #008000; }
+        .cell[data-adjacent-mines="3"] { color: #ff0000; }
+        .cell[data-adjacent-mines="4"] { color: #000080; }
+        .cell[data-adjacent-mines="5"] { color: #800000; }
+        .cell[data-adjacent-mines="6"] { color: #008080; }
+        .cell[data-adjacent-mines="7"] { color: #000000; }
+        .cell[data-adjacent-mines="8"] { color: #808080; }
+
+        .cell.mine {
+            background-color: #ff0000;
+            border-color: var(--border-dark);
+            color: #000;
+        }
+        .cell.mine::before {
+            content: '💣';
+            font-size: 1.5rem;
+            line-height: 1;
+        }
+
+        .cell.flagged::before {
+            content: '🚩';
+            font-size: 1.2rem;
+            line-height: 1;
+            color: #000;
+        }
+        .cell.questioned::before {
+            content: '?';
+            font-size: 1.2rem;
+            line-height: 1;
+            color: #000;
+        }
+
+        .cell.flagged::before, .cell.questioned::before {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        .cell.flagged.incorrect::before {
+            content: '❌';
+        }
+        .cell.mine-revealed::before {
+             content: '💣';
+             color: #000;
+             background-color: var(--cell-uncovered-bg-color);
+        }
+        
+        /* Mobile-specific adjustments */
+        @media (max-width: 600px) {
+            .game-container {
+                padding: 0.5rem;
+                box-shadow: 2px 2px 8px var(--shadow-color);
+            }
+            .cell {
+                width: 25px;
+                height: 25px;
+                font-size: 1rem;
+            }
+            .counter, .timer {
+                font-size: 1.8rem;
+                min-width: 65px;
+            }
+            .reset-button {
+                font-size: 1.2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="game-header">
+            <div id="mine-counter" class="counter">010</div>
+            <button id="reset-button" class="reset-button">😊</button>
+            <div id="timer" class="timer">000</div>
+        </div>
+        <div id="game-grid" class="game-grid"></div>
+    </div>
+
+    <script>
+        document.addEventListener('contextmenu', e => e.preventDefault());
+
+        // Game settings
+        const boardSize = { rows: 16, cols: 16 };
+        const totalMines = 40;
+
+        // DOM Elements
+        const gridElement = document.getElementById('game-grid');
+        const mineCounterElement = document.getElementById('mine-counter');
+        const timerElement = document.getElementById('timer');
+        const resetButton = document.getElementById('reset-button');
+
+        // Game state variables
+        let board = [];
+        let timerInterval;
+        let seconds = 0;
+        let isGameOver = false;
+        let firstClick = true;
+        let minesLeft;
+
+        // --- Core Game Logic ---
+
+        /**
+         * Initializes the game board and state.
+         */
+        function initGame() {
+            minesLeft = totalMines;
+            seconds = 0;
+            isGameOver = false;
+            firstClick = true;
+            board = [];
+            
+            // Clear existing grid and reset UI
+            gridElement.innerHTML = '';
+            gridElement.style.gridTemplateColumns = `repeat(${boardSize.cols}, 1fr)`;
+            mineCounterElement.textContent = String(minesLeft).padStart(3, '0');
+            timerElement.textContent = '000';
+            resetButton.textContent = '😊';
+            clearInterval(timerInterval);
+
+            // Create the game board in memory and in the DOM
+            for (let r = 0; r < boardSize.rows; r++) {
+                board[r] = [];
+                for (let c = 0; c < boardSize.cols; c++) {
+                    const cell = {
+                        row: r,
+                        col: c,
+                        isMine: false,
+                        isUncovered: false,
+                        isFlagged: false,
+                        isQuestioned: false,
+                        adjacentMines: 0,
+                        domElement: null
+                    };
+                    board[r][c] = cell;
+
+                    const cellDiv = document.createElement('div');
+                    cellDiv.classList.add('cell');
+                    cellDiv.setAttribute('data-row', r);
+                    cellDiv.setAttribute('data-col', c);
+                    
+                    cell.domElement = cellDiv;
+                    gridElement.appendChild(cellDiv);
+                }
+            }
+            
+            attachEventListeners();
+        }
+
+        /**
+         * Attaches event listeners for clicks on the game grid.
+         */
+        function attachEventListeners() {
+            gridElement.addEventListener('mouseup', handleCellClick);
+            resetButton.addEventListener('click', initGame);
+        }
+
+        /**
+         * Handles mouse clicks on a cell.
+         * @param {MouseEvent} event
+         */
+        function handleCellClick(event) {
+            if (isGameOver) return;
+            const target = event.target.closest('.cell');
+            if (!target) return;
+
+            const row = parseInt(target.dataset.row);
+            const col = parseInt(target.dataset.col);
+            const cell = board[row][col];
+
+            // If it's the first click, set up the board to ensure it's not a mine
+            if (firstClick) {
+                placeMines(cell);
+                calculateAdjacentMines();
+                startTimer();
+                firstClick = false;
+            }
+
+            // Left-click (uncover)
+            if (event.button === 0) {
+                uncoverCell(cell);
+            } 
+            // Right-click (flag/question)
+            else if (event.button === 2) {
+                toggleFlag(cell);
+            }
+            
+            checkWinCondition();
+        }
+
+        /**
+         * Places mines on the board, ensuring the starting cell is not a mine.
+         * @param {object} safeCell The cell that was first clicked, which must be safe.
+         */
+        function placeMines(safeCell) {
+            let minesToPlace = totalMines;
+            while (minesToPlace > 0) {
+                const r = Math.floor(Math.random() * boardSize.rows);
+                const c = Math.floor(Math.random() * boardSize.cols);
+                const cell = board[r][c];
+
+                if (!cell.isMine && cell !== safeCell) {
+                    cell.isMine = true;
+                    minesToPlace--;
+                }
+            }
+        }
+
+        /**
+         * Calculates the number of adjacent mines for each cell.
+         */
+        function calculateAdjacentMines() {
+            for (let r = 0; r < boardSize.rows; r++) {
+                for (let c = 0; c < boardSize.cols; c++) {
+                    const cell = board[r][c];
+                    if (cell.isMine) continue;
+
+                    let count = 0;
+                    getNeighbors(cell).forEach(neighbor => {
+                        if (neighbor.isMine) {
+                            count++;
+                        }
+                    });
+                    cell.adjacentMines = count;
+                    cell.domElement.setAttribute('data-adjacent-mines', count);
+                    cell.domElement.textContent = count > 0 ? count : '';
+                }
+            }
+        }
+
+        /**
+         * Uncovers a cell, handling recursive uncovering for zeros.
+         * @param {object} cell The cell to uncover.
+         */
+        function uncoverCell(cell) {
+            if (cell.isUncovered || cell.isFlagged || cell.isQuestioned || isGameOver) return;
+
+            if (cell.isMine) {
+                cell.domElement.classList.add('mine');
+                gameOver(false);
+                return;
+            }
+            
+            cell.isUncovered = true;
+            cell.domElement.classList.add('uncovered');
+            cell.domElement.textContent = cell.adjacentMines > 0 ? cell.adjacentMines : '';
+
+            // Recursive uncovering for blank cells
+            if (cell.adjacentMines === 0) {
+                getNeighbors(cell).forEach(neighbor => {
+                    uncoverCell(neighbor);
+                });
+            }
+        }
+
+        /**
+         * Handles the "chorded" click logic (uncovering neighbors of a numbered cell).
+         * @param {object} cell The cell to check.
+         */
+        function chordedClick(cell) {
+            if (!cell.isUncovered || cell.adjacentMines === 0) return;
+
+            let flaggedCount = 0;
+            let neighbors = getNeighbors(cell);
+            
+            neighbors.forEach(neighbor => {
+                if (neighbor.isFlagged) flaggedCount++;
+            });
+
+            if (flaggedCount === cell.adjacentMines) {
+                neighbors.forEach(neighbor => {
+                    if (!neighbor.isFlagged) {
+                        uncoverCell(neighbor);
+                    }
+                });
+            }
+        }
+
+        /**
+         * Toggles the state of a cell between flagged, questioned, and covered.
+         * @param {object} cell The cell to toggle.
+         */
+        function toggleFlag(cell) {
+            if (cell.isUncovered) {
+                chordedClick(cell);
+                return;
+            }
+
+            // Flag an empty cell
+            if (!cell.isFlagged && !cell.isQuestioned) {
+                cell.isFlagged = true;
+                cell.domElement.classList.add('flagged');
+                minesLeft--; // Decrement the counter
+            // Change a flag to a question mark
+            } else if (cell.isFlagged) {
+                cell.isFlagged = false;
+                cell.isQuestioned = true;
+                cell.domElement.classList.remove('flagged');
+                cell.domElement.classList.add('questioned');
+                minesLeft++; // Increment the counter
+            // Remove a question mark
+            } else if (cell.isQuestioned) {
+                cell.isQuestioned = false;
+                cell.domElement.classList.remove('questioned');
+                // No change to minesLeft
+            }
+
+            mineCounterElement.textContent = String(minesLeft).padStart(3, '0');
+        }
+
+        /**
+         * Gets all valid neighbor cells for a given cell.
+         * @param {object} cell
+         * @returns {Array<object>} An array of neighbor cell objects.
+         */
+        function getNeighbors(cell) {
+            const neighbors = [];
+            for (let rOffset = -1; rOffset <= 1; rOffset++) {
+                for (let cOffset = -1; cOffset <= 1; cOffset++) {
+                    if (rOffset === 0 && cOffset === 0) continue;
+
+                    const newRow = cell.row + rOffset;
+                    const newCol = cell.col + cOffset;
+
+                    if (newRow >= 0 && newRow < boardSize.rows && newCol >= 0 && newCol < boardSize.cols) {
+                        neighbors.push(board[newRow][newCol]);
+                    }
+                }
+            }
+            return neighbors;
+        }
+
+        /**
+         * Checks if the win condition has been met.
+         */
+        function checkWinCondition() {
+            let coveredCells = 0;
+            for (let r = 0; r < boardSize.rows; r++) {
+                for (let c = 0; c < boardSize.cols; c++) {
+                    const cell = board[r][c];
+                    if (!cell.isUncovered) {
+                        coveredCells++;
+                    }
+                }
+            }
+
+            // Win condition: covered cells are only the mines
+            if (coveredCells === totalMines) {
+                gameOver(true);
+            }
+        }
+
+        /**
+         * Ends the game and reveals the final state of the board.
+         * @param {boolean} hasWon True if the player won, false otherwise.
+         */
+        function gameOver(hasWon) {
+            isGameOver = true;
+            clearInterval(timerInterval);
+
+            if (hasWon) {
+                resetButton.textContent = '😎';
+                // Flag all remaining mines
+                board.flat().forEach(cell => {
+                    if (cell.isMine && !cell.isFlagged) {
+                        cell.domElement.classList.add('flagged');
+                        cell.domElement.classList.remove('uncovered');
+                    }
+                });
+                mineCounterElement.textContent = '000';
+            } else {
+                resetButton.textContent = '😵';
+                // Reveal all mines and incorrect flags
+                board.flat().forEach(cell => {
+                    if (cell.isMine && !cell.isFlagged) {
+                        cell.domElement.classList.add('uncovered');
+                        cell.domElement.classList.add('mine');
+                    } else if (!cell.isMine && cell.isFlagged) {
+                        cell.domElement.classList.add('incorrect');
+                    }
+                });
+            }
+        }
+
+        /**
+         * Starts the game timer.
+         */
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                seconds++;
+                timerElement.textContent = String(seconds).padStart(3, '0');
+            }, 1000);
+        }
+
+        // Initialize the game on page load
+        initGame();
+
+    </script>
+</body>
+</html>
